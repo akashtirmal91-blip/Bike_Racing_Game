@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON APEX // High-Speed Cyber Bike Racer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="arcade-shell">
+    <!-- Top Arcade Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">ARCADE // V1</span>
+        <h1 class="brand-title">NEON <span>APEX</span></h1>
+      </div>
+
+      <div class="topbar-meta">
+        <div class="rider-chip" id="riderChip" title="Active Rider">
+          <span class="chip-label">RIDER</span>
+          <span class="chip-value" id="hudRiderName">---</span>
+          <button type="button" class="chip-btn" id="changeRiderBtn" title="Change Rider Nickname">EDIT</button>
+        </div>
+
+        <div class="pb-chip">
+          <span class="chip-label">PERSONAL BEST</span>
+          <span class="chip-value" id="hudPersonalBest">0</span>
+        </div>
+
+        <button type="button" class="icon-btn" id="trophiesBtn" title="View Trophies & Milestones">
+          <span class="btn-icon">🏆</span>
+          <span class="btn-text">TROPHIES <span id="trophyCountBadge">0/8</span></span>
+        </button>
+
+        <button type="button" class="icon-btn" id="leaderboardToggleBtn" title="Toggle Local Leaderboard">
+          <span class="btn-icon">📊</span>
+          <span class="btn-text">LOCAL BOARD</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="muteBtn" aria-pressed="false" title="Toggle Sound (M)">
+          <span class="btn-icon" id="muteIcon">🔊</span>
+          <span class="btn-text" id="muteLabel">AUDIO ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage + Side Panel -->
+    <main class="main-layout">
+      <!-- Game Viewport -->
+      <section class="stage-panel" aria-label="Bike Racing Game Stage">
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+          <!-- Live In-Game HUD -->
+          <div class="hud-overlay hidden" id="inGameHud">
+            <div class="hud-top-row">
+              <div class="hud-stat">
+                <span class="hud-label">SCORE</span>
+                <span class="hud-number" id="hudScore">0</span>
+                <span class="hud-sub" id="hudCombo">x1.0</span>
+              </div>
+
+              <div class="hud-stat hud-center-stat">
+                <span class="hud-label">DISTANCE</span>
+                <span class="hud-number" id="hudDistance">0.00 <small>km</small></span>
+                <span class="hud-sub" id="hudNearMisses">NEAR MISS: 0</span>
+              </div>
+
+              <div class="hud-stat hud-right-stat">
+                <span class="hud-label">SPEED</span>
+                <span class="hud-number speed-number" id="hudSpeed">0 <small>km/h</small></span>
+                <div class="nitro-meter-wrap" title="Nitro Boost (Spacebar)">
+                  <span class="nitro-label">NITRO</span>
+                  <div class="nitro-track">
+                    <div class="nitro-fill" id="hudNitroFill"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-action-strip">
+              <button type="button" class="mini-hud-btn" id="pauseBtn" title="Pause (P)">⏸ PAUSE</button>
+            </div>
+          </div>
+
+          <!-- Trophy Unlock Toast -->
+          <div class="trophy-toast hidden" id="trophyToast" role="status" aria-live="polite">
+            <span class="toast-icon" id="toastIcon">🏆</span>
+            <div class="toast-copy">
+              <span class="toast-kicker">MILESTONE UNLOCKED</span>
+              <strong class="toast-title" id="toastTitle">Speed Demon</strong>
+            </div>
+          </div>
+
+          <!-- Touch & Mouse Arcade Controls Overlay -->
+          <div class="touch-controls hidden" id="touchControls">
+            <div class="touch-group">
+              <button type="button" class="ctrl-pad-btn" id="ctrlLeft" aria-label="Steer Left">◀</button>
+              <button type="button" class="ctrl-pad-btn" id="ctrlRight" aria-label="Steer Right">▶</button>
+            </div>
+            <div class="touch-group">
+              <button type="button" class="ctrl-pad-btn ctrl-brake" id="ctrlBrake" aria-label="Brake">BRAKE</button>
+              <button type="button" class="ctrl-pad-btn ctrl-gas" id="ctrlGas" aria-label="Accelerate">GAS</button>
+              <button type="button" class="ctrl-pad-btn ctrl-nitro" id="ctrlNitro" aria-label="Nitro Boost">⚡ NITRO</button>
+            </div>
+          </div>
+
+          <!-- SCREEN 1: Rider Nickname Entry -->
+          <div class="modal-screen hidden" id="nicknameScreen">
+            <div class="modal-card">
+              <div class="modal-eyebrow">CYBER HIGHWAY CIRCUIT</div>
+              <h2 class="modal-title">ENTER RIDER CALLSIGN</h2>
+              <p class="modal-desc">
+                Your callsign, personal best, trophies, and top scores are saved locally in this browser.
+              </p>
+
+              <form id="nicknameForm" class="nickname-form">
+                <label class="sr-only" for="nicknameInput">Rider Nickname</label>
+                <input
+                  id="nicknameInput"
+                  type="text"
+                  maxlength="14"
+                  minlength="2"
+                  autocomplete="nickname"
+                  placeholder="e.g. AKIRA-99"
+                  required
+                />
+                <p class="form-hint" id="nicknameError"></p>
+                <button type="submit" class="primary-btn">LOCK IN CALLSIGN →</button>
+              </form>
+
+              <div class="preset-row">
+                <span class="preset-label">QUICK CALLSIGNS:</span>
+                <button type="button" class="preset-chip" data-callsign="BLAZE">BLAZE</button>
+                <button type="button" class="preset-chip" data-callsign="VORTEX">VORTEX</button>
+                <button type="button" class="preset-chip" data-callsign="KITSUNE">KITSUNE</button>
+                <button type="button" class="preset-chip" data-callsign="NOVA-X">NOVA-X</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 2: Start Screen -->
+          <div class="modal-screen hidden" id="startScreen">
+            <div class="modal-card modal-card-wide">
+              <div class="modal-eyebrow">WELCOME BACK, <span id="startRiderName">RIDER</span></div>
+              <h2 class="modal-title neon-glow">HIGHWAY OVERDRIVE</h2>
+              <p class="modal-desc">
+                Weave through neon traffic at 300+ km/h. Thread tight near-misses to charge Nitro and multiply your score.
+              </p>
+
+              <div class="controls-grid">
+                <div class="ctrl-item"><div class="ctrl-keys"><kbd>A</kbd> / <kbd>D</kbd> or <kbd>◀</kbd> <kbd>▶</kbd></div><span>Lean &amp; Steer</span></div>
+                <div class="ctrl-item"><div class="ctrl-keys"><kbd>W</kbd> / <kbd>S</kbd> or <kbd>▲</kbd> <kbd>▼</kbd></div><span>Throttle / Brake</span></div>
+                <div class="ctrl-item"><div class="ctrl-keys"><kbd>SPACE</kbd> / <kbd>SHIFT</kbd></div><span>Nitro Boost</span></div>
+                <div class="ctrl-item"><div class="ctrl-keys"><kbd>MOUSE / TOUCH</kbd></div><span>Drag Road or On-Screen Pad</span></div>
+              </div>
+
+              <div class="start-stats-row">
+                <div class="mini-stat">
+                  <span>PERSONAL BEST</span>
+                  <strong id="startBestScore">0</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>BEST DISTANCE</span>
+                  <strong id="startBestDist">0.00 km</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>TROPHIES</span>
+                  <strong id="startTrophyProgress">0 / 8</strong>
+                </div>
+              </div>
+
+              <div class="modal-actions">
+                <button type="button" class="primary-btn" id="startRaceBtn">IGNITE &amp; RACE ▶</button>
+                <button type="button" class="secondary-btn" id="startChangeRiderBtn">SWITCH RIDER</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 3: Pause Overlay -->
+          <div class="modal-screen hidden" id="pauseScreen">
+            <div class="modal-card">
+              <div class="modal-eyebrow">RACE PAUSED</div>
+              <h2 class="modal-title">PIT STOP</h2>
+              <div class="modal-actions">
+                <button type="button" class="primary-btn" id="resumeBtn">RESUME RACE ▶</button>
+                <button type="button" class="secondary-btn" id="pauseRestartBtn">RESTART RUN</button>
+                <button type="button" class="secondary-btn" id="quitToMenuBtn">GARAGE MENU</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 4: Game Over Screen -->
+          <div class="modal-screen hidden" id="gameOverScreen">
+            <div class="modal-card modal-card-wide">
+              <div class="modal-eyebrow danger-text" id="gameOverEyebrow">WIPEOUT ON SECTOR 9</div>
+              <h2 class="modal-title">RUN COMPLETE</h2>
+              <div class="new-record-banner hidden" id="newRecordBanner">★ NEW PERSONAL BEST! ★</div>
+
+              <div class="summary-grid">
+                <div class="summary-box">
+                  <span>FINAL SCORE</span>
+                  <strong id="goScore">0</strong>
+                </div>
+                <div class="summary-box">
+                  <span>DISTANCE</span>
+                  <strong id="goDistance">0.00 km</strong>
+                </div>
+                <div class="summary-box">
+                  <span>TOP SPEED</span>
+                  <strong id="goTopSpeed">0 km/h</strong>
+                </div>
+                <div class="summary-box">
+                  <span>NEAR MISSES</span>
+                  <strong id="goNearMisses">0</strong>
+                </div>
+              </div>
+
+              <div class="go-unlocked-wrap hidden" id="goUnlockedWrap">
+                <div class="go-unlocked-label">NEW TROPHIES EARNED THIS RUN:</div>
+                <div class="go-unlocked-list" id="goUnlockedList"></div>
+              </div>
+
+              <div class="modal-actions">
+                <button type="button" class="primary-btn" id="restartBtn">INSTANT RESTART ↻</button>
+                <button type="button" class="secondary-btn" id="goMenuBtn">GARAGE MENU</button>
+              </div>
+              <p class="shortcut-hint">Press <kbd>R</kbd> or <kbd>ENTER</kbd> to race again immediately</p>
+            </div>
+          </div>
+
+          <!-- SCREEN 5: Trophies & Milestones Modal -->
+          <div class="modal-screen hidden" id="trophiesScreen">
+            <div class="modal-card modal-card-wide">
+              <div class="modal-eyebrow">CAREER MILESTONES</div>
+              <h2 class="modal-title">TROPHY CASE</h2>
+              <div class="trophy-grid" id="trophyGrid"></div>
+              <div class="modal-actions">
+                <button type="button" class="primary-btn" id="closeTrophiesBtn">BACK TO STAGE</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side Panel: LOCAL Leaderboard & Milestones -->
+      <aside class="side-panel" id="sidePanel" aria-label="Local Leaderboard Panel">
+        <div class="panel-header">
+          <div>
+            <span class="local-pill">LOCAL ONLY</span>
+            <h2>LEADERBOARD</h2>
+          </div>
+          <span class="storage-note" title="Stored locally in browser localStorage">localStorage</span>
+        </div>
+
+        <p class="panel-subtitle">
+          Top 10 runs on this device. Cloud sync &amp; global rankings coming in a future update.
+        </p>
+
+        <ol class="leaderboard-list" id="leaderboardList"></ol>
+
+        <div class="panel-footer">
+          <div class="milestones-mini">
+            <div class="milestones-mini-head">
+              <span>RECENT TROPHIES</span>
+              <button type="button" class="text-link-btn" id="openTrophiesFromSide">VIEW ALL</button>
+            </div>
+            <div class="mini-trophy-strip" id="miniTrophyStrip"></div>
+          </div>
+
+          <button type="button" class="danger-ghost-btn" id="clearLocalBtn" title="Clear local scores & trophies">
+            RESET LOCAL DATA
+          </button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
