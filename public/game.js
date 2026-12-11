@@ -1,9 +1,11 @@
 /**
  * NEON APEX - High-Speed Cyber Bike Racer
- * Cleanly modularized into CONFIG, StorageModule, AudioModule,
- * GameStateModule, RendererModule, and UIModule so cloud sync
- * (e.g. Firebase) can be plugged into StorageModule later.
+ * Modularized into CONFIG, StorageModule (local fallback + settings/trophies),
+ * FirebaseService (Anonymous Auth + Cloud Firestore leaderboard), AudioModule,
+ * GameStateModule, RendererModule, and UIModule.
  */
+import { FirebaseService } from './firebase-service.js';
+
 (() => {
   'use strict';
 
@@ -1494,6 +1496,11 @@
       trophyGrid: document.getElementById('trophyGrid'),
       leaderboardList: document.getElementById('leaderboardList'),
       miniTrophyStrip: document.getElementById('miniTrophyStrip'),
+      topbarCloudPill: document.getElementById('topbarCloudPill'),
+      cloudStatusPill: document.getElementById('cloudStatusPill'),
+      cloudModeNote: document.getElementById('cloudModeNote'),
+      leaderboardSubtitle: document.getElementById('leaderboardSubtitle'),
+      hudUidValue: document.getElementById('hudUidValue'),
       muteBtn: document.getElementById('muteBtn'),
       muteIcon: document.getElementById('muteIcon'),
       muteLabel: document.getElementById('muteLabel')
@@ -1553,34 +1560,125 @@
       el.muteLabel.textContent = muted ? 'MUTED' : 'AUDIO ON';
     }
 
+    function syncCloudStatus({ status, detail, uid }) {
+      const isCloud = status === 'cloud';
+      const label = isCloud ? 'CLOUD' : 'OFFLINE';
+      const cls = isCloud ? 'status-pill status-cloud' : 'status-pill status-offline';
+
+      el.topbarCloudPill.textContent = label;
+      el.topbarCloudPill.className = cls;
+      el.topbarCloudPill.title = detail || label;
+
+      el.cloudStatusPill.textContent = label;
+      el.cloudStatusPill.className = cls;
+
+      el.cloudModeNote.textContent = isCloud ? 'Firestore Live' : 'Local Fallback';
+      el.leaderboardSubtitle.textContent = isCloud
+        ? 'Top 10 global riders on Cloud Firestore (real-time).'
+        : 'Offline mode — showing local runs. Gameplay & local scores preserved.';
+
+      if (uid) {
+        el.hudUidValue.textContent = `${uid.slice(0, 10)}…`;
+        el.hudUidValue.title = uid;
+      } else {
+        el.hudUidValue.textContent = 'OFFLINE';
+        el.hudUidValue.title = detail || 'Not authenticated';
+      }
+
+      refreshSummaryPanels();
+    }
+
     function refreshSummaryPanels() {
       const rider = GameStateModule.state.riderName || 'RIDER';
-      const pb = StorageModule.getRiderBest(rider);
+      const localPb = StorageModule.getRiderBest(rider);
+      const isCloud = FirebaseService.getStatus() === 'cloud';
+      const cloudBest = FirebaseService.getCloudBestScore();
+      const displayBestScore = isCloud && cloudBest !== null ? cloudBest : localPb.score;
       const unlocked = StorageModule.getUnlockedTrophies();
       const unlockedCount = Object.keys(unlocked).length;
 
       el.hudRiderName.textContent = rider;
-      el.hudPersonalBest.textContent = pb.score.toLocaleString();
+      el.hudPersonalBest.textContent = displayBestScore.toLocaleString();
       el.trophyCountBadge.textContent = `${unlockedCount}/${TROPHIES.length}`;
 
       el.startRiderName.textContent = rider;
-      el.startBestScore.textContent = pb.score.toLocaleString();
-      el.startBestDist.textContent = `${pb.distanceKm.toFixed(2)} km`;
+      el.startBestScore.textContent = displayBestScore.toLocaleString();
+      el.startBestDist.textContent = `${localPb.distanceKm.toFixed(2)} km`;
       el.startTrophyProgress.textContent = `${unlockedCount} / ${TROPHIES.length}`;
 
       renderLeaderboard();
       renderMiniTrophies(unlocked);
     }
 
+    function formatCloudDate(ms) {
+      if (!ms) return 'Live sync';
+      try {
+        return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      } catch (_err) {
+        return 'Synced';
+      }
+    }
+
     function renderLeaderboard() {
+      const isCloud = FirebaseService.getStatus() === 'cloud';
+      el.leaderboardList.innerHTML = '';
+
+      if (isCloud) {
+        const cloudBoard = FirebaseService.getTopLeaderboard();
+        const myUid = FirebaseService.getUid();
+
+        if (cloudBoard.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'lb-empty';
+          empty.textContent = 'No global runs recorded yet. Hit IGNITE & RACE to claim #1!';
+          el.leaderboardList.appendChild(empty);
+          return;
+        }
+
+        cloudBoard.forEach((entry, idx) => {
+          const li = document.createElement('li');
+          li.className = 'lb-item';
+          if (idx === 0) li.classList.add('top-1');
+          const isMe = myUid && entry.uid === myUid;
+          if (isMe) li.classList.add('current-rider');
+
+          const rank = document.createElement('span');
+          rank.className = 'lb-rank';
+          rank.textContent = `#${idx + 1}`;
+
+          const info = document.createElement('div');
+          info.className = 'lb-rider';
+          const nameEl = document.createElement('strong');
+          nameEl.textContent = entry.playerName;
+          if (isMe) {
+            const you = document.createElement('span');
+            you.className = 'you-tag';
+            you.textContent = 'YOU';
+            nameEl.appendChild(you);
+          }
+
+          const metaEl = document.createElement('span');
+          metaEl.textContent = `${formatCloudDate(entry.updatedAtMs)} • ID ${entry.uid.slice(0, 6)}`;
+          info.append(nameEl, metaEl);
+
+          const score = document.createElement('span');
+          score.className = 'lb-score';
+          score.textContent = Number(entry.bestScore).toLocaleString();
+
+          li.append(rank, info, score);
+          el.leaderboardList.appendChild(li);
+        });
+        return;
+      }
+
+      // Offline fallback: local runs
       const board = StorageModule.getLeaderboard();
       const activeRider = GameStateModule.state.riderName;
-      el.leaderboardList.innerHTML = '';
 
       if (board.length === 0) {
         const empty = document.createElement('li');
         empty.className = 'lb-empty';
-        empty.textContent = 'No local runs recorded yet. Hit IGNITE & RACE to claim #1!';
+        empty.textContent = 'Offline mode: no local runs yet. Hit IGNITE & RACE!';
         el.leaderboardList.appendChild(empty);
         return;
       }
@@ -1712,12 +1810,20 @@
     }
 
     function handleGameOver(summary) {
-      const result = StorageModule.saveRunResult(GameStateModule.state.riderName, summary);
+      const riderName = GameStateModule.state.riderName;
+      const localResult = StorageModule.saveRunResult(riderName, summary);
+      const isCloud = FirebaseService.getStatus() === 'cloud';
+
       el.goScore.textContent = summary.score.toLocaleString();
       el.goDistance.textContent = `${summary.distanceKm.toFixed(2)} km`;
       el.goTopSpeed.textContent = `${Math.round(summary.maxSpeedKmh)} km/h`;
       el.goNearMisses.textContent = String(summary.nearMisses);
-      el.newRecordBanner.classList.toggle('hidden', !result.isNewPersonalBest || summary.score === 0);
+
+      // In cloud mode, wait for transactional Personal Best check before showing NEW PERSONAL BEST
+      el.newRecordBanner.classList.toggle(
+        'hidden',
+        isCloud || !localResult.isNewPersonalBest || summary.score === 0
+      );
 
       el.goUnlockedList.innerHTML = '';
       if (summary.newlyUnlockedTrophies.length > 0) {
@@ -1734,6 +1840,15 @@
 
       refreshSummaryPanels();
       setScreen('gameover');
+
+      if (summary.score > 0 && isCloud) {
+        FirebaseService.submitBestScore(riderName, summary.score).then((cloudRes) => {
+          if (cloudRes && cloudRes.isNewBest) {
+            el.newRecordBanner.classList.remove('hidden');
+          }
+          refreshSummaryPanels();
+        });
+      }
     }
 
     function bindHoldButton(btn, key) {
@@ -1945,6 +2060,16 @@
       bindEvents();
       syncMuteButton();
 
+      FirebaseService.init({
+        onStatusChange: syncCloudStatus,
+        onLeaderboardChange: () => {
+          renderLeaderboard();
+        },
+        onPersonalBestChange: () => {
+          refreshSummaryPanels();
+        }
+      });
+
       const savedRider = StorageModule.getRiderName();
       if (savedRider) {
         GameStateModule.state.riderName = savedRider;
@@ -1980,5 +2105,9 @@
     return { init };
   })();
 
-  window.addEventListener('DOMContentLoaded', UIModule.init);
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', UIModule.init);
+  } else {
+    UIModule.init();
+  }
 })();

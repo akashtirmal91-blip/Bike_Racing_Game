@@ -13,6 +13,7 @@
       <div class="brand">
         <span class="brand-badge">ARCADE // V1</span>
         <h1 class="brand-title">NEON <span>APEX</span></h1>
+        <span class="status-pill status-offline" id="topbarCloudPill" title="Firebase Cloud Connection Status">OFFLINE</span>
       </div>
 
       <div class="topbar-meta">
@@ -32,9 +33,9 @@
           <span class="btn-text">TROPHIES <span id="trophyCountBadge">0/8</span></span>
         </button>
 
-        <button type="button" class="icon-btn" id="leaderboardToggleBtn" title="Toggle Local Leaderboard">
+        <button type="button" class="icon-btn" id="leaderboardToggleBtn" title="Toggle Global Leaderboard">
           <span class="btn-icon">📊</span>
-          <span class="btn-text">LOCAL BOARD</span>
+          <span class="btn-text">LEADERBOARD</span>
         </button>
 
         <button type="button" class="icon-btn" id="muteBtn" aria-pressed="false" title="Toggle Sound (M)">
@@ -243,23 +244,27 @@
         </div>
       </section>
 
-      <!-- Side Panel: LOCAL Leaderboard & Milestones -->
-      <aside class="side-panel" id="sidePanel" aria-label="Local Leaderboard Panel">
+      <!-- Side Panel: Global Cloud / Offline Leaderboard & Milestones -->
+      <aside class="side-panel" id="sidePanel" aria-label="Leaderboard Panel">
         <div class="panel-header">
           <div>
-            <span class="local-pill">LOCAL ONLY</span>
+            <span class="status-pill status-offline" id="cloudStatusPill">OFFLINE</span>
             <h2>LEADERBOARD</h2>
           </div>
-          <span class="storage-note" title="Stored locally in browser localStorage">localStorage</span>
+          <span class="storage-note" id="cloudModeNote" title="Active leaderboard backend">Local Fallback</span>
         </div>
 
-        <p class="panel-subtitle">
-          Top 10 runs on this device. Cloud sync &amp; global rankings coming in a future update.
+        <p class="panel-subtitle" id="leaderboardSubtitle">
+          Top 10 global riders on Cloud Firestore. Falls back to local scores when offline.
         </p>
 
         <ol class="leaderboard-list" id="leaderboardList"></ol>
 
         <div class="panel-footer">
+          <div class="uid-row" id="uidRow">
+            <span>RIDER ID:</span>
+            <code id="hudUidValue">OFFLINE</code>
+          </div>
           <div class="milestones-mini">
             <div class="milestones-mini-head">
               <span>RECENT TROPHIES</span>
@@ -268,7 +273,7 @@
             <div class="mini-trophy-strip" id="miniTrophyStrip"></div>
           </div>
 
-          <button type="button" class="danger-ghost-btn" id="clearLocalBtn" title="Clear local scores & trophies">
+          <button type="button" class="danger-ghost-btn" id="clearLocalBtn" title="Clear local fallback scores & trophies">
             RESET LOCAL DATA
           </button>
         </div>
@@ -276,6 +281,6 @@
     </main>
   </div>
 
-  <script src="game.js"></script>
+  <script type="module" src="game.js"></script>
 </body>
 </html>
